@@ -142,9 +142,11 @@ PR の作成者は GitHub App にする。`GITHUB_TOKEN` で作った PR では�
 
 PR を作った後、`mergeStateStatus` が `BEHIND` なら失敗させる。`BEHIND` のときは update-branch ではなく workflow を再実行して `release/production` を作り直す。`UNKNOWN` の間は 5 秒おきに 6 回まで待ち、決まらなければ失敗させる。待つ間に PR が merge か close されたら成功とする。
 
-判定と本文の整形は `tools/release-pr`（Go、標準ライブラリだけ）が持ち、`deploy-plan` と同じく `job.workflow_sha` で checkout したツールを `go run` する。`setup-go` が job に足す `GOTOOLCHAIN=local` は `body-command` には渡さないので、`body-command` の中の `go` は呼び出し側の `go.mod` の版を使える。ツールのテストは `deploy-plan` と同じ `ci / check` が動かす。
+判定と本文の整形は `tools/release-pr`（Go、標準ライブラリだけ）が持ち、`deploy-plan` と同じく `job.workflow_sha` で checkout したツールを使う。ツールのテストは `deploy-plan` と同じ `ci / check` が動かす。
 
-job は `ubuntu-slim` で動く。ツールと `body-command` の Go のビルドとモジュール（`GOTOOLCHAIN=auto` で取る版を含む）は、`release-pr-go-` を頭に付けたキーで `actions/cache` に持ち越す。呼び出し側の `setup-go` のキャッシュとは混ざらない。
+`body-command` が Go のコマンドを使うなら、その main package のディレクトリを `body-go-package` に渡す。ビルドしたバイナリのパスが `BODY_BIN` で `body-command` に渡る。
+
+job は `ubuntu-slim` で動く。ツールと `body-go-package` のバイナリは、ツールのコミットと `body-go-package` のディレクトリの中身をキーに `actions/cache` に持ち越し、一致すれば Go を入れずに使う。ディレクトリの外のファイルはキーに入らない。一致しないときだけ `setup-go`（`body-go-package` の `go.mod` の版）でビルドする。`body-go-package` を渡さずに `body-command` を使うときは、`body-command` の中で `go` を使えるように毎回 `setup-go` を通す。そのときは Go のビルドとモジュールを `release-pr-go-` を頭に付けたキーで持ち越し、変わったパッケージだけを作り直す。呼び出し側の `setup-go` のキャッシュとは混ざらない。`setup-go` が job に足す `GOTOOLCHAIN=local` は `body-command` には渡さない。
 
 ## composite action
 
