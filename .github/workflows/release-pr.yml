@@ -15,6 +15,10 @@ on:
         description: リリース PR の本文で「含まれる変更」の前に差し込む Markdown を標準出力に書くコマンド。release/production を checkout した状態で実行する
         type: string
         default: ""
+      body-go-package:
+        description: body-command が使う Go の main package の、呼び出し側の repo でのディレクトリ。ビルドしたバイナリのパスを BODY_BIN で body-command に渡す。キャッシュのキーはこのディレクトリの中身だけで決まる
+        type: string
+        default: ""
       deploy-note:
         description: リリース PR の「Deploy」に載せる、merge したときに何が起きるかの説明
         type: string
@@ -152,19 +156,39 @@ jobs:
           path: .release-pr-tool
           persist-credentials: false
 
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      # ツールと body-go-package を実行のたびにビルドしない。バイナリは、ツールのコミットと body-go-package の中身が一致したときだけ使う。
+      # 古いバイナリは違う本文を黙って出すので restore-keys は付けない。main への push で動くので、キャッシュは呼び出し側の main に置かれる
+      - name: バイナリの置き場所
+        env:
+          BODY_GO_PACKAGE: ${{ inputs.body-go-package }}
+        run: |
+          echo "RELEASE_PR_BIN=$RUNNER_TEMP/release-pr-bin" >> "$GITHUB_ENV"
+          if [ -n "$BODY_GO_PACKAGE" ]; then
+            echo "BODY_BIN=$RUNNER_TEMP/release-pr-bin/body" >> "$GITHUB_ENV"
+          fi
+      - id: bin
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          go-version-file: .release-pr-tool/tools/release-pr/go.mod
+          path: ${{ runner.temp }}/release-pr-bin
+          key: release-pr-bin-${{ runner.os }}-${{ runner.arch }}-${{ job.workflow_sha }}-${{ inputs.body-go-package && hashFiles(format('{0}/**', inputs.body-go-package)) || 'none' }}
+
+      # ここから build まではバイナリが無いときだけ動く。
+      # setup-go は body-go-package の版を入れる。ツールのほうが新しい版を要るときだけ、ツールのビルドで GOTOOLCHAIN=auto がその版を取る
+      - if: steps.bin.outputs.cache-hit != 'true'
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: ${{ inputs.body-go-package && format('{0}/go.mod', inputs.body-go-package) || '.release-pr-tool/tools/release-pr/go.mod' }}
           cache: false
 
-      # ツールと、body-command が go run する呼び出し側の Go（GOTOOLCHAIN=auto で取る版と依存を含む）を、毎回ビルドし直さない。
-      # setup-go の cache は呼び出し側の setup-go と同じキーを使うので、release-pr- を頭に付けた別のキーで持つ。
-      # main への push で動くので、キャッシュは呼び出し側の main に置かれる
+      # setup-go の cache は呼び出し側の setup-go と同じキーを使うので、release-pr-go- を頭に付けた別のキーで持つ。
+      # キーに無いソースの変更は、戻したキャッシュの上で変わったパッケージだけを作り直す
       - name: Go のキャッシュの置き場所
+        if: steps.bin.outputs.cache-hit != 'true'
         run: |
           echo "GOCACHE=$RUNNER_TEMP/release-pr-go/build" >> "$GITHUB_ENV"
           echo "GOMODCACHE=$RUNNER_TEMP/release-pr-go/mod" >> "$GITHUB_ENV"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - if: steps.bin.outputs.cache-hit != 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ${{ runner.temp }}/release-pr-go/build
@@ -172,10 +196,19 @@ jobs:
           key: release-pr-go-${{ runner.os }}-${{ hashFiles('.release-pr-tool/tools/release-pr/go.mod', '**/go.mod', '**/go.sum') }}
           restore-keys: release-pr-go-${{ runner.os }}-
 
+      - name: build
+        if: steps.bin.outputs.cache-hit != 'true'
+        env:
+          BODY_GO_PACKAGE: ${{ inputs.body-go-package }}
+        run: |
+          GOTOOLCHAIN=auto go -C .release-pr-tool/tools/release-pr build -o "$RELEASE_PR_BIN/release-pr" .
+          if [ -n "$BODY_GO_PACKAGE" ]; then
+            go -C "$BODY_GO_PACKAGE" build -o "$BODY_BIN" .
+          fi
+
       # production との差がなければ has_changes=false を出して PR を触らない
       - name: Create or update production PR
         id: production_pr
-        working-directory: .release-pr-tool/tools/release-pr
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           REPO: ${{ github.repository }}
@@ -184,12 +217,11 @@ jobs:
           CHECKLIST: ${{ inputs.checklist }}
           DEPLOY_NOTE: ${{ inputs.deploy-note }}
           BODY_COMMAND: ${{ inputs.body-command }}
-        run: go run . pr
+        run: '"$RELEASE_PR_BIN/release-pr" pr'
 
       - name: Check release PR branch is not behind
         if: steps.production_pr.outputs.has_changes == 'true'
-        working-directory: .release-pr-tool/tools/release-pr
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           REPO: ${{ github.repository }}
-        run: go run . check
+        run: '"$RELEASE_PR_BIN/release-pr" check'
