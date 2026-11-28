@@ -146,7 +146,7 @@ PR を作った後、`mergeStateStatus` が `BEHIND` なら失敗させる。`BE
 
 `body-command` が Go のコマンドを使うなら、その main package のディレクトリを `body-go-package` に渡す。ビルドしたバイナリのパスが `BODY_BIN` で `body-command` に渡る。
 
-job は `ubuntu-slim` で動く。ツールと `body-go-package` のバイナリは、ツールのコミットと `body-go-package` のディレクトリの中身をキーに `actions/cache` に持ち越し、一致すれば Go を入れずに使う。ディレクトリの外のファイルはキーに入らない。一致しないときだけ `setup-go`（`body-go-package` の `go.mod` の版）でビルドする。そのときは Go のビルドとモジュールを `release-pr-go-` を頭に付けたキーで持ち越し、変わったパッケージだけを作り直す。呼び出し側の `setup-go` のキャッシュとは混ざらない。`setup-go` が job に足す `GOTOOLCHAIN=local` は `body-command` には渡さない。
+job は `ubuntu-slim` で動く。ツールと `body-go-package` のバイナリは、ツールのコミットと `body-go-package` のディレクトリの中身をキーに `actions/cache` に持ち越し、一致すれば Go を入れずに使う。ディレクトリの外のファイルはキーに入らない。一致しないときだけ `setup-go`（`body-go-package` の `go.mod` の版）でビルドする。`body-go-package` を渡さずに `body-command` を使うときは、`body-command` の中で `go` を使えるように毎回 `setup-go` を通す。そのときは Go のビルドとモジュールを `release-pr-go-` を頭に付けたキーで持ち越し、変わったパッケージだけを作り直す。呼び出し側の `setup-go` のキャッシュとは混ざらない。`setup-go` が job に足す `GOTOOLCHAIN=local` は `body-command` には渡さない。
 
 ## composite action
 

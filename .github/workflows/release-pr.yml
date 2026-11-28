@@ -172,9 +172,9 @@ jobs:
           path: ${{ runner.temp }}/release-pr-bin
           key: release-pr-bin-${{ runner.os }}-${{ runner.arch }}-${{ job.workflow_sha }}-${{ inputs.body-go-package && hashFiles(format('{0}/**', inputs.body-go-package)) || 'none' }}
 
-      # ここから build まではバイナリが無いときだけ動く。
+      # setup-go と Go のキャッシュは、バイナリが無いときと、body-go-package なしで body-command を使うとき（中で go を使いうる）に動く。
       # setup-go は body-go-package の版を入れる。ツールのほうが新しい版を要るときだけ、ツールのビルドで GOTOOLCHAIN=auto がその版を取る
-      - if: steps.bin.outputs.cache-hit != 'true'
+      - if: steps.bin.outputs.cache-hit != 'true' || (inputs.body-command != '' && inputs.body-go-package == '')
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: ${{ inputs.body-go-package && format('{0}/go.mod', inputs.body-go-package) || '.release-pr-tool/tools/release-pr/go.mod' }}
@@ -183,11 +183,11 @@ jobs:
       # setup-go の cache は呼び出し側の setup-go と同じキーを使うので、release-pr-go- を頭に付けた別のキーで持つ。
       # キーに無いソースの変更は、戻したキャッシュの上で変わったパッケージだけを作り直す
       - name: Go のキャッシュの置き場所
-        if: steps.bin.outputs.cache-hit != 'true'
+        if: steps.bin.outputs.cache-hit != 'true' || (inputs.body-command != '' && inputs.body-go-package == '')
         run: |
           echo "GOCACHE=$RUNNER_TEMP/release-pr-go/build" >> "$GITHUB_ENV"
           echo "GOMODCACHE=$RUNNER_TEMP/release-pr-go/mod" >> "$GITHUB_ENV"
-      - if: steps.bin.outputs.cache-hit != 'true'
+      - if: steps.bin.outputs.cache-hit != 'true' || (inputs.body-command != '' && inputs.body-go-package == '')
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
