@@ -31,7 +31,8 @@ permissions:
 jobs:
   create:
     name: create or update release PR
-    runs-on: ubuntu-latest
+    # git と gh と Go だけで済み、1 vCPU の ubuntu-slim で足りる（job の上限の 15 分にも収まる）
+    runs-on: ubuntu-slim
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -151,11 +152,25 @@ jobs:
           path: .release-pr-tool
           persist-credentials: false
 
-      # 呼び出し側の cache を汚さないように、cache は使わない（ツールは標準ライブラリだけ）
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: .release-pr-tool/tools/release-pr/go.mod
           cache: false
+
+      # ツールと、body-command が go run する呼び出し側の Go（GOTOOLCHAIN=auto で取る版と依存を含む）を、毎回ビルドし直さない。
+      # setup-go の cache は呼び出し側の setup-go と同じキーを使うので、release-pr- を頭に付けた別のキーで持つ。
+      # main への push で動くので、キャッシュは呼び出し側の main に置かれる
+      - name: Go のキャッシュの置き場所
+        run: |
+          echo "GOCACHE=$RUNNER_TEMP/release-pr-go/build" >> "$GITHUB_ENV"
+          echo "GOMODCACHE=$RUNNER_TEMP/release-pr-go/mod" >> "$GITHUB_ENV"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ runner.temp }}/release-pr-go/build
+            ${{ runner.temp }}/release-pr-go/mod
+          key: release-pr-go-${{ runner.os }}-${{ hashFiles('.release-pr-tool/tools/release-pr/go.mod', '**/go.mod', '**/go.sum') }}
+          restore-keys: release-pr-go-${{ runner.os }}-
 
       # production との差がなければ has_changes=false を出して PR を触らない
       - name: Create or update production PR

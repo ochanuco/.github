@@ -144,6 +144,8 @@ PR を作った後、`mergeStateStatus` が `BEHIND` なら失敗させる。`BE
 
 判定と本文の整形は `tools/release-pr`（Go、標準ライブラリだけ）が持ち、`deploy-plan` と同じく `job.workflow_sha` で checkout したツールを `go run` する。`setup-go` が job に足す `GOTOOLCHAIN=local` は `body-command` には渡さないので、`body-command` の中の `go` は呼び出し側の `go.mod` の版を使える。ツールのテストは `deploy-plan` と同じ `ci / check` が動かす。
 
+job は `ubuntu-slim` で動く。ツールと `body-command` の Go のビルドとモジュール（`GOTOOLCHAIN=auto` で取る版を含む）は、`release-pr-go-` を頭に付けたキーで `actions/cache` に持ち越す。呼び出し側の `setup-go` のキャッシュとは混ざらない。
+
 ## composite action
 
 | action | 用途 |
