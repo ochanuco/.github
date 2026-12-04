@@ -11,7 +11,9 @@
 			"ja-no-doubled-joshi": false,
 			"no-doubled-joshi": { "severity": "warning" },
 			"arabic-kanji-numbers": false,
-			"ja-no-mixed-period": { "allowPeriodMarks": [":", "："] }
+			"ja-no-mixed-period": { "allowPeriodMarks": [":", "："] },
+			"max-comma": { "severity": "warning" },
+			"no-mix-dearu-desumasu": { "preferInHeader": "", "preferInBody": "", "preferInList": "" }
 		},
 		"ja-no-redundant-expression": true,
 		"ja-no-abusage": true,
