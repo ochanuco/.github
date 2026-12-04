@@ -1,6 +1,9 @@
 {
 	"filters": {
-		"comments": true
+		"comments": true,
+		"allowlist": {
+			"allow": ["/「[^」\\n]*」/"]
+		}
 	},
 	"rules": {
 		"preset-ja-technical-writing": {
