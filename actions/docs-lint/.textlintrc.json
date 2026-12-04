@@ -1,0 +1,20 @@
+{
+	"filters": {
+		"comments": true,
+		"allowlist": {
+			"allow": ["/「[^」\\n]*」/"]
+		}
+	},
+	"rules": {
+		"preset-ja-technical-writing": {
+			"sentence-length": { "max": 100, "severity": "warning" },
+			"ja-no-doubled-joshi": false,
+			"no-doubled-joshi": { "severity": "warning" },
+			"arabic-kanji-numbers": false,
+			"ja-no-mixed-period": { "allowPeriodMarks": [":", "："] }
+		},
+		"ja-no-redundant-expression": true,
+		"ja-no-abusage": true,
+		"@textlint-rule/no-unmatched-pair": true
+	}
+}

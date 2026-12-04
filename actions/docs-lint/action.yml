@@ -1,0 +1,32 @@
+name: docs lint
+description: Check the repository's Markdown with the shared textlint rules and size limits. No LLM runs here.
+
+inputs:
+  files:
+    description: git pathspecs of the Markdown to check (space separated)
+    default: "*.md"
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+      with:
+        node-version: "24"
+
+    - name: Install docs-lint
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      env:
+        COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+      # pnpm/action-setup は呼び出し側の package.json の packageManager も読み、版が食い違うと止まる。
+      # corepack なら、この action の package.json の版だけを使う
+      run: corepack pnpm install --frozen-lockfile --prod
+
+    - name: Check
+      shell: bash
+      env:
+        DOCS_LINT: ${{ github.action_path }}/bin/docs-lint.mjs
+        FILES: ${{ inputs.files }}
+      run: |
+        # shellcheck disable=SC2086
+        git ls-files -z -- $FILES | xargs -0 --no-run-if-empty node "$DOCS_LINT" check
