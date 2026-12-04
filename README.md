@@ -119,7 +119,7 @@ Environment は 2 つ置く。
 - `notices` に書いたパスに変更がある。`notices` は、デプロイの前後に手作業が要るパスの先頭と文言を 1 行ずつ書く
 - `migrations` に書いた置き場に、追加系でない SQL migration がある
 
-`migrations` は SQL migration の置き場を 1 行に 1 つ書く。前回から足された `.sql` をコメントを除いて文に分け、すべてが `CREATE TABLE`・`CREATE [UNIQUE] INDEX`・`ALTER TABLE ... ADD` なら承認なしで出す。それ以外の文（`DROP`・`DELETE`・`UPDATE`・`INSERT`・`PRAGMA`、テーブルの作り直し）があるか、既存の migration をコメント以外で書き換えた・消したときは止める。Summary にはファイルごとの判定と、止めた文を出す。migration を当てるのは呼び出し側の `run`（deploy の中）で、`plan` は判定だけをする
+`migrations` は SQL migration の置き場を 1 行に 1 つ書く。前回から足された `.sql` をコメントを除いて文に分け、すべてが `CREATE TABLE`・`CREATE [UNIQUE] INDEX`・`ALTER TABLE ... ADD` なら承認なしで出す。それ以外の文（`DROP`・`DELETE`・`UPDATE`・`INSERT`・`PRAGMA`、テーブルの作り直し）があるか、既存の migration をコメント以外で書き換えた・消したときは止める。Summary にはファイルごとの判定と、止めた文を出す。migration を当てるのは呼び出し側の `run`（deploy の中）で、`plan` は判定だけをする。
 
 判定と Summary は `tools/deploy-plan`（Go、標準ライブラリだけ）が持つ。`plan` は呼び出し側の checkout とは別に、この repo を `job.workflow_sha`（呼び出し側が `@<sha>` で固定したコミット）で checkout し、そのツールを `go run` する。workflow とツールは常に同じコミットのものが動くので、呼び出し側が固定するのは workflow の SHA だけでよい。ツールのテストは、この repo の `ci / check`（`go.yml` で `tools/` の各 module を確かめる）が PR と main への push で動かす。
 
@@ -153,6 +153,7 @@ job は `ubuntu-slim` で動く。ツールと `body-go-package` のバイナリ
 | action | 用途 |
 |---|---|
 | `actions/chabatake-dispatch` | chabatake の `production` ブランチの workflow（`docker01-app.yml`、`gpu-box-app.yml`）を dispatch し、その run の結果を待つ |
+| `actions/docs-lint` | Markdown を textlint と量の上限で確かめる。同じ中身を agent の hook からも使う |
 
 reusable workflow と同じく、呼び出し側は commit SHA で固定する。
 
@@ -172,6 +173,32 @@ reusable workflow と同じく、呼び出し側は commit SHA で固定する�
 dispatch に使う GitHub App の鍵は、`op-service-account-token` の service account で 1Password の `gh-deploy/gpu-box-dispatch` から読む。
 
 run が成功したときだけ成功し、結果は Job Summary に `title` の見出しで書く。待つ長さは `wait-minutes`（既定 30、キュー待ちを含む）、状態を読む間隔は `poll-seconds`（既定 15）。失敗した job がないまま cancel された run の結果の文言は `cancelled-message` で変えられる。
+
+### docs の検査
+
+```yaml
+- uses: actions/checkout@<sha> # v7
+- uses: ochanuco/.github/actions/docs-lint@<sha> # v1.9.0
+```
+
+`files`（既定は `*.md`）に当たる、git が追っている Markdown を確かめる。CI で落とす検査は次の 2 つ。
+
+- textlint の error（`.textlintrc.json`）。日本語の技術文書の規則（`preset-ja-technical-writing` ほか）を使い、文の長さと助詞の重複は warning に留める
+- 量の上限。README は 300 行・30KB、ほかの Markdown は 500 行・60KB まで
+
+GitHub Actions では LLM を使わない。
+
+#### agent の hook
+
+`actions/docs-lint/bin/docs-lint.mjs` は Claude Code と Codex の hook から呼ぶ。`actions/docs-lint` で `pnpm install --prod` してから使う。
+
+| 呼び方 | hook | すること |
+|---|---|---|
+| `docs-lint post-tool-use` | PostToolUse（Edit・Write） | 書き換えた Markdown に textlint と量の検査をかけ、指摘を `additionalContext` で返す。作業は止めない |
+| `docs-lint stop` | Stop | 既定のブランチから分かれてからの変更とまだコミットしていない変更から Markdown を集める。textlint の error と量の検査に加え、diff を `claude -p --model haiku` に評価させる。指摘があれば `decision: block` で agent に返す |
+| `docs-lint check <file>...` | なし | textlint と量の検査を手で回す。CI もこれを使う |
+
+`stop` の評価の観点は、コードから読める細部、経緯、同じ事実の重複、README の役割を超えた記述、日本語の文の太字、「〜だけ。」と体言止め、技術用語の 3 つ以上の羅列の 7 つ。評価したファイルの中身のハッシュを `<git の共通ディレクトリ>/docs-lint/reviewed.json` に残し、同じ中身は評価し直さない。`stop_hook_active` のとき（指摘で続けさせた後）と、評価の Claude 自身の Stop（`DOCS_LINT_NESTED`）では何もしない。評価のモデルは `DOCS_LINT_MODEL` で変えられる。
 
 ## 版
 
