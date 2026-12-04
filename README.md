@@ -183,7 +183,7 @@ run が成功したときだけ成功し、結果は Job Summary に `title` の
 
 `files`（既定は `*.md`）に当たる、git が追っている Markdown を確かめる。CI で落とす検査は次の 2 つ。
 
-- textlint の error（`.textlintrc.json`）。日本語の技術文書の規則（`preset-ja-technical-writing` ほか）を使う。文の長さ、助詞の重複、英語のカンマの数は warning に留める。文体（である・ですます）はファイルの中の多いほうに揃っているかを見る。「」で囲んだ引用（bot の文言など）は検査しない
+- textlint の error（`.textlintrc.json`）。日本語の技術文書の規則（`preset-ja-technical-writing` ほか）を使う。文の長さ、助詞の重複、英語のカンマの数、漢字の長い連続（正式名称に多い）は warning に留める。文体（である・ですます）はファイルの中の多いほうに揃っているかを見る。「」で囲んだ引用（bot の文言など）は検査しない
 - 量の上限。README は 300 行・30KB、ほかの Markdown は 500 行・60KB まで
 
 GitHub Actions では LLM を使わない。

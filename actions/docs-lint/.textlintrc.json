@@ -13,6 +13,7 @@
 			"arabic-kanji-numbers": false,
 			"ja-no-mixed-period": { "allowPeriodMarks": [":", "："] },
 			"max-comma": { "severity": "warning" },
+			"max-kanji-continuous-len": { "severity": "warning" },
 			"no-mix-dearu-desumasu": { "preferInHeader": "", "preferInBody": "", "preferInList": "" }
 		},
 		"ja-no-redundant-expression": true,
