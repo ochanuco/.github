@@ -25,17 +25,30 @@ const REVIEW_MAX_CHARS = 60_000;
 
 const isMarkdown = (p) => /\.(md|markdown)$/i.test(p) && !p.split(/[\\/]/).includes("node_modules");
 
-async function textlint(files) {
+// 各 repo は root の .textlintignore で、docs ではない Markdown（人格の文、古い記録など）を外せる。
+// 外したファイルは、量の上限と評価からも外す
+async function textlint(files, root) {
 	const descriptor = await loadTextlintrc({ configFilePath: configFile, node_modulesDir: join(here, "..", "node_modules") });
-	const results = await createLinter({ descriptor }).lintFiles(files);
-	return results.flatMap((r) =>
-		r.messages.map((m) => ({
-			file: r.filePath,
-			line: m.line,
-			severity: m.severity === 2 ? "error" : "warning",
-			text: `${m.message.split("\n")[0]} (${m.ruleId})`,
-		})),
-	);
+	const ignoreFile = join(root, ".textlintignore");
+	const linter = createLinter({ descriptor, ...(existsSync(ignoreFile) ? { ignoreFilePath: ignoreFile } : {}) });
+	let results = [];
+	try {
+		results = await linter.lintFiles(files);
+	} catch (e) {
+		// 渡したファイルがすべて外されていると、textlint は対象なしとして投げる
+		if (!e?.errors?.some((x) => x.type === "SearchFilesNoTargetFileError")) throw e;
+	}
+	return {
+		checked: results.map((r) => resolve(r.filePath)),
+		findings: results.flatMap((r) =>
+			r.messages.map((m) => ({
+				file: r.filePath,
+				line: m.line,
+				severity: m.severity === 2 ? "error" : "warning",
+				text: `${m.message.split("\n")[0]} (${m.ruleId})`,
+			})),
+		),
+	};
 }
 
 function size(file) {
@@ -180,7 +193,10 @@ async function postToolUse() {
 	const input = await readStdin();
 	const file = input.tool_input?.file_path;
 	if (!file || !isMarkdown(file) || !existsSync(file)) return;
-	const findings = [...(await textlint([file])), ...size(file)];
+	const root = tryGit(dirname(file), ["rev-parse", "--show-toplevel"]) ?? input.cwd ?? process.cwd();
+	const { checked, findings } = await textlint([file], root);
+	if (checked.length === 0) return;
+	findings.push(...size(file));
 	if (findings.length === 0) return;
 	process.stdout.write(
 		JSON.stringify({
@@ -203,11 +219,15 @@ async function stop() {
 	const hashes = new Map(files.map((n) => [n, createHash("sha256").update(readFileSync(join(root, n))).digest("hex")]));
 	const pending = files.filter((n) => !store.has(n, hashes.get(n)));
 	if (pending.length === 0) return;
-	const paths = pending.map((n) => join(root, n));
+	const lint = await textlint(
+		pending.map((n) => join(root, n)),
+		root,
+	);
+	const kept = pending.filter((n) => lint.checked.includes(resolve(root, n)));
 	const findings = [
-		...(await textlint(paths)).filter((f) => f.severity === "error"),
-		...paths.flatMap(size),
-		...review(root, base, pending),
+		...lint.findings.filter((f) => f.severity === "error"),
+		...kept.map((n) => join(root, n)).flatMap(size),
+		...(kept.length ? review(root, base, kept) : []),
 	];
 	for (const n of pending) store.add(n, hashes.get(n));
 	store.save();
@@ -222,7 +242,8 @@ async function stop() {
 
 async function check(files) {
 	const targets = files.filter((f) => existsSync(f) && statSync(f).isFile() && isMarkdown(f));
-	const findings = [...(await textlint(targets)), ...targets.flatMap(size)];
+	const { checked, findings } = await textlint(targets, process.cwd());
+	findings.push(...checked.flatMap(size));
 	if (findings.length) process.stdout.write(`${format(findings, process.cwd())}\n`);
 	if (process.env.GITHUB_ACTIONS === "true") {
 		for (const f of findings) {
