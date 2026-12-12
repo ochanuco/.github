@@ -1,0 +1,7 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Renovate の onboarding PR が作る renovate.json の extends に入る。これがないと config:recommended だけの renovate.json が作られる",
+  "extends": [
+    "github>ochanuco/.github"
+  ]
+}

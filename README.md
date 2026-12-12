@@ -195,6 +195,8 @@ repo 側は `renovate.json5` を置き、`extends` に preset を並べる。rep
 }
 ```
 
+Renovate の onboarding PR は `renovate-config.json` を読み、`extends` が `local>ochanuco/.github:renovate-config` だけの `renovate.json` を作る。中身は `github>ochanuco/.github` と同じなので、そのまま merge してよい。
+
 | preset | 中身 |
 |---|---|
 | `github>ochanuco/.github` | `:base` と `:automerge`。通常はこれを使う |
@@ -222,4 +224,4 @@ repo 側は `renovate.json5` を置き、`extends` に preset を並べる。rep
 
 自動マージは status check がすべて成功するのを待つ。check が 1 つもない repo では PR が残る。
 
-preset 自体（`default.json`、`base.json`、`automerge.json`）は `.json` のままにする。`github>ochanuco/.github` の形では Renovate が `.json` しか探さないため。各ルールの説明は `description` に書く。
+preset 自体（`default.json`、`base.json`、`automerge.json`、`renovate-config.json`）は `.json` のままにする。`github>ochanuco/.github` の形では Renovate が `.json` しか探さないため。各ルールの説明は `description` に書く。
