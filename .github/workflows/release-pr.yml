@@ -49,7 +49,7 @@ jobs:
       # を PR 作成者にして self-approve 制限を回避する。
       - name: Generate GitHub App token
         id: app-token
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ secrets.APP_ID }}
           private-key: ${{ secrets.APP_PRIVATE_KEY }}
@@ -175,7 +175,7 @@ jobs:
       # setup-go と Go のキャッシュは、バイナリが無いときと、body-go-package なしで body-command を使うとき（中で go を使いうる）に動く。
       # setup-go は body-go-package の版を入れる。ツールのほうが新しい版を要るときだけ、ツールのビルドで GOTOOLCHAIN=auto がその版を取る
       - if: steps.bin.outputs.cache-hit != 'true' || (inputs.body-command != '' && inputs.body-go-package == '')
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: ${{ inputs.body-go-package && format('{0}/go.mod', inputs.body-go-package) || '.release-pr-tool/tools/release-pr/go.mod' }}
           cache: false
