@@ -135,6 +135,7 @@ chabatake 専用の workflow で、`production` ブランチへのリリース P
 | action | 用途 |
 |---|---|
 | `actions/chabatake-dispatch` | chabatake の `production` ブランチの workflow を dispatch し、その run の結果を待つ |
+| `actions/docs-lint` | Markdown を textlint と量の上限で確かめる。agent の hook からも使う |
 
 ```yaml
 - uses: ochanuco/.github/actions/chabatake-dispatch@<sha> # v1.7.0
@@ -146,6 +147,30 @@ chabatake 専用の workflow で、`production` ブランチへのリリース P
 ```
 
 dispatch 先の workflow は入力 `request_id` を受け、run 名に入れる。action はこの値で run を探す。
+
+### docs の検査
+
+```yaml
+- uses: actions/checkout@<sha> # v7
+- uses: ochanuco/.github/actions/docs-lint@<sha> # v1.9.0
+```
+
+git が追っている Markdown のうち `files`（既定は `*.md`）に当たるものを確かめる。CI を落とすのは次の 2 つで、warning は落とさない。
+
+- textlint の error。規則は `actions/docs-lint/.textlintrc.json` にある
+- 量の上限。README は 300 行・30KB、ほかの Markdown は 500 行・60KB まで
+
+docs ではない Markdown は、repo の root の `.textlintignore` にグロブで書いて外す。
+
+#### agent の hook
+
+`actions/docs-lint` で `pnpm install --prod` してから、`bin/docs-lint.mjs` を Claude Code と Codex の hook から呼ぶ。
+
+| 呼び方 | hook | すること |
+|---|---|---|
+| `docs-lint post-tool-use` | PostToolUse（Edit、Write） | 書き換えた Markdown の指摘を `additionalContext` で返す。作業は止めない |
+| `docs-lint stop` | Stop | ブランチで変えた Markdown を検査し、diff を `claude -p` にも評価させる。指摘があれば agent に返して続けさせる。モデルは `DOCS_LINT_MODEL` で変えられる |
+| `docs-lint check <file>...` | なし | 手で検査する。CI もこれを使う |
 
 ## 版
 
