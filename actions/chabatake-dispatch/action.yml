@@ -28,14 +28,14 @@ runs:
   using: composite
   steps:
     - id: app
-      uses: 1password/load-secrets-action@70062d7a876d3eb6334754fa26efd2fbd90c32f2 # v5.0.1
+      uses: 1password/load-secrets-action@55bb48c218ea7595f76ba4566718d9d09d9ab9c8 # v5.0.2
       env:
         OP_SERVICE_ACCOUNT_TOKEN: ${{ inputs.op-service-account-token }}
         CLIENT_ID: op://gh-deploy/gpu-box-dispatch/github_app_client_id
         PRIVATE_KEY: op://gh-deploy/gpu-box-dispatch/github_app_private_key
 
     - id: token
-      uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+      uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
       with:
         client-id: ${{ steps.app.outputs.CLIENT_ID }}
         private-key: ${{ steps.app.outputs.PRIVATE_KEY }}
