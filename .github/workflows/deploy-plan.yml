@@ -91,7 +91,7 @@ jobs:
           persist-credentials: false
 
       # 呼び出し側の cache を汚さないように、cache は使わない（ツールは標準ライブラリだけ）
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: .deploy-plan-tool/tools/deploy-plan/go.mod
           cache: false
